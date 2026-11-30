@@ -32,6 +32,7 @@ CARD_BG = (28, 30, 36)
 THUMB_BG = (14, 15, 19)
 DIVIDER_COLOR = (68, 72, 84)
 COLOR_REF = (235, 195, 70)
+COLOR_OTHER = (205, 155, 230)
 COLOR_MATCH = (80, 215, 100)
 COLOR_NO_MATCH = (75, 85, 235)
 COLOR_NO_FACE = (120, 122, 132)
@@ -47,6 +48,10 @@ REF_W = 180
 TILE_W = 160
 TILE_GAP = 8
 DIVIDER_W = 18
+OTHER_SECTION_H = 38
+OTHER_ROW_H = 225
+OTHER_COLS = 6
+OTHER_GAP = 10
 MARGIN = 16
 
 RACE_ALIASES = {
@@ -327,6 +332,48 @@ def _draw_text(
     )
 
 
+def _build_attr_rows(
+    item: AnalyzedImage,
+    top_k: int = 3,
+) -> list[tuple[str, tuple[int, int, int]]]:
+    rows: list[tuple[str, tuple[int, int, int]]] = []
+    if item.detection is None:
+        rows.append(("Face: NO FACE DETECTED", COLOR_NO_MATCH))
+    else:
+        det = item.detection
+        rows.append((f"Det ({DETECTOR_BACKEND}): {det.confidence:.2f}", COLOR_TEXT))
+        if det.spoof is not None:
+            spoof_ok = det.spoof[0]
+            spoof_label = "REAL" if spoof_ok else "SPOOF"
+            spoof_color = COLOR_MATCH if spoof_ok else COLOR_NO_MATCH
+            rows.append((f"Spoof: {spoof_label} ({det.spoof[1]:.2f})", spoof_color))
+
+    if item.analysis is not None:
+        ana = item.analysis
+        g_pct = ana.gender.get(ana.dominant_gender, 0.0)
+        e_pct = ana.emotion.get(ana.dominant_emotion, 0.0)
+        r_pct = ana.race.get(ana.dominant_race, 0.0)
+        rows.extend(
+            [
+                (f"Age: {ana.age:.0f} yrs", COLOR_TEXT),
+                (f"Gender: {ana.dominant_gender} ({g_pct:.0f}%)", COLOR_TEXT),
+                (f"Emotion: {ana.dominant_emotion} ({e_pct:.0f}%)", COLOR_TEXT),
+                (_top_k_line(ana.emotion, top_k), COLOR_MUTED),
+                (
+                    f"Race: {_short_label(ana.dominant_race)} ({r_pct:.0f}%)",
+                    COLOR_TEXT,
+                ),
+                (_top_k_line(ana.race, top_k), COLOR_MUTED),
+            ],
+        )
+
+    if item.embedding is not None:
+        rows.append(
+            (f"Embed: {RECOGNITION_MODEL} ({len(item.embedding)}d)", COLOR_MUTED),
+        )
+    return rows
+
+
 def _draw_attr_card(
     canvas: MatLike,
     ref: AnalyzedImage,
@@ -340,46 +387,35 @@ def _draw_attr_card(
     stem = Path(ref.name).stem
     _draw_text(canvas, f"DEEPFACE: me/{stem}", (rx + 10, ry + 24), 0.48, COLOR_REF)
 
-    rows: list[tuple[str, tuple[int, int, int]]] = []
-    if ref.detection is None:
-        rows.append(("Face: NO FACE DETECTED", COLOR_NO_MATCH))
-    else:
-        det = ref.detection
-        rows.append((f"Det ({DETECTOR_BACKEND}): {det.confidence:.2f}", COLOR_TEXT))
-        if det.spoof is not None:
-            spoof_ok = det.spoof[0]
-            spoof_label = "REAL" if spoof_ok else "SPOOF"
-            spoof_color = COLOR_MATCH if spoof_ok else COLOR_NO_MATCH
-            rows.append((f"Spoof: {spoof_label} ({det.spoof[1]:.2f})", spoof_color))
-
-    if ref.analysis is not None:
-        ana = ref.analysis
-        g_pct = ana.gender.get(ana.dominant_gender, 0.0)
-        e_pct = ana.emotion.get(ana.dominant_emotion, 0.0)
-        r_pct = ana.race.get(ana.dominant_race, 0.0)
-        rows.extend(
-            [
-                (f"Age: {ana.age:.0f} yrs", COLOR_TEXT),
-                (f"Gender: {ana.dominant_gender} ({g_pct:.0f}%)", COLOR_TEXT),
-                (f"Emotion: {ana.dominant_emotion} ({e_pct:.0f}%)", COLOR_TEXT),
-                (_top_k_line(ana.emotion), COLOR_MUTED),
-                (
-                    f"Race: {_short_label(ana.dominant_race)} ({r_pct:.0f}%)",
-                    COLOR_TEXT,
-                ),
-                (_top_k_line(ana.race), COLOR_MUTED),
-            ],
-        )
-
-    if ref.embedding is not None:
-        rows.append(
-            (f"Embed: {RECOGNITION_MODEL} ({len(ref.embedding)}d)", COLOR_MUTED),
-        )
-
     ty = ry + 48
-    for line, color in rows:
+    for line, color in _build_attr_rows(ref, top_k=3):
         _draw_text(canvas, line, (rx + 10, ty), 0.40, color)
         ty += 21
+
+
+def _draw_other_card(
+    canvas: MatLike,
+    item: AnalyzedImage,
+    rect: tuple[int, int, int, int],
+) -> None:
+    rx, ry, rw, rh = rect
+    accent = COLOR_OTHER if item.detection is not None else COLOR_NO_FACE
+    cv2.rectangle(canvas, (rx, ry), (rx + rw, ry + rh), CARD_BG, -1)
+    cv2.rectangle(canvas, (rx, ry), (rx + rw, ry + rh), accent, 1)
+    cv2.rectangle(canvas, (rx, ry), (rx + rw, ry + 24), accent, -1)
+
+    stem = Path(item.name).stem
+    _draw_text(canvas, f"other/{stem}", (rx + 8, ry + 17), 0.44, (16, 18, 22))
+
+    thumb_w = 132
+    thumb_rect = (rx + 8, ry + 32, thumb_w, rh - 40)
+    _draw_fitted_thumb(canvas, item, thumb_rect, accent)
+
+    tx = rx + thumb_w + 18
+    ty = ry + 48
+    for line, color in _build_attr_rows(item, top_k=2):
+        _draw_text(canvas, line, (tx, ty), 0.37, color)
+        ty += 19
 
 
 def _draw_fitted_thumb(
@@ -473,25 +509,74 @@ def _draw_header(canvas: MatLike, canvas_w: int) -> None:
 
     legend = [
         ("REF", COLOR_REF),
+        ("OTHER", COLOR_OTHER),
         ("MATCH", COLOR_MATCH),
         ("NO MATCH", COLOR_NO_MATCH),
         ("NO FACE", COLOR_NO_FACE),
     ]
-    lx = canvas_w - MARGIN - 360
+    lx = canvas_w - MARGIN - 430
     for label, color in legend:
         cv2.rectangle(canvas, (lx, 20), (lx + 14, 34), color, -1)
         _draw_text(canvas, label, (lx + 20, 32), 0.42, COLOR_MUTED)
         lx += len(label) * 9 + 34
 
 
+def _draw_other_section(
+    canvas: MatLike,
+    other_items: list[AnalyzedImage],
+    start_y: int,
+    canvas_w: int,
+) -> None:
+    cv2.line(
+        canvas,
+        (MARGIN, start_y + 6),
+        (canvas_w - MARGIN, start_y + 6),
+        DIVIDER_COLOR,
+        2,
+    )
+    _draw_text(
+        canvas,
+        "OTHER IMAGES  |  DeepFace Attribute Summary",
+        (MARGIN, start_y + 28),
+        0.54,
+        COLOR_OTHER,
+    )
+
+    cols = min(OTHER_COLS, len(other_items))
+    usable_w = canvas_w - 2 * MARGIN
+    card_w = (usable_w - (cols - 1) * OTHER_GAP) // cols
+    grid_y = start_y + OTHER_SECTION_H
+
+    for idx, item in enumerate(other_items):
+        row = idx // OTHER_COLS
+        col = idx % OTHER_COLS
+        cx = MARGIN + col * (card_w + OTHER_GAP)
+        cy = grid_y + row * (OTHER_ROW_H + ROW_GAP)
+        _draw_other_card(canvas, item, (cx, cy, card_w, OTHER_ROW_H))
+
+
 def render_results_canvas(
     rows: list[tuple[AnalyzedImage, list[RankedCandidate]]],
+    other_items: list[AnalyzedImage],
 ) -> MatLike:
-    """Render all reference attribute cards and ranked matches into one image."""
+    """Render reference rankings and non-reference attribute cards into one image."""
     max_cands = max((len(cands) for _ref, cands in rows), default=0)
     cands_w = max_cands * TILE_W + max(0, max_cands - 1) * TILE_GAP
     canvas_w = 2 * MARGIN + ATTR_W + TILE_GAP + REF_W + DIVIDER_W + cands_w
-    canvas_h = HEADER_H + len(rows) * ROW_H + max(0, len(rows) - 1) * ROW_GAP + MARGIN
+    me_h = HEADER_H + len(rows) * ROW_H + max(0, len(rows) - 1) * ROW_GAP
+
+    n_other_rows = (
+        (len(other_items) + OTHER_COLS - 1) // OTHER_COLS if other_items else 0
+    )
+    other_h = (
+        OTHER_SECTION_H
+        + n_other_rows * OTHER_ROW_H
+        + max(0, n_other_rows - 1) * ROW_GAP
+        if n_other_rows
+        else 0
+    )
+    extra_gap = ROW_GAP if other_h else 0
+    canvas_h = me_h + extra_gap + other_h + MARGIN
     canvas = np.full((canvas_h, canvas_w, 3), CANVAS_BG, dtype=np.uint8)
     _draw_header(canvas, canvas_w)
 
@@ -533,6 +618,9 @@ def render_results_canvas(
             )
             cx += TILE_W + TILE_GAP
 
+    if other_items:
+        _draw_other_section(canvas, other_items, me_h + ROW_GAP, canvas_w)
+
     return canvas
 
 
@@ -562,7 +650,7 @@ def main() -> None:
         )
         logger.info("REF %-16s -> top: %s", ref.name, top_names)
 
-    canvas = render_results_canvas(rows)
+    canvas = render_results_canvas(rows, other_analyzed)
     cv2.imwrite(str(OUTPUT_IMAGE), canvas)
     logger.info("Saved combined static analysis image to %s", OUTPUT_IMAGE)
 
