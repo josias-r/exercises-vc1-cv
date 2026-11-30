@@ -15,8 +15,8 @@ if TYPE_CHECKING:
     from cv2.typing import MatLike
 
 DETECTOR_BACKEND = "retinaface"  # "yunet" or "retinaface"
-RECOGNITION_MODEL = "VGG-Face"
-REFERENCE_IMAGE = Path(__file__).parent / "josias.png"
+RECOGNITION_MODEL = "ArcFace"
+REFERENCE_IMAGE = Path(__file__).parent / "youngjosias.png"
 LANDMARK_KEYS = ("left_eye", "right_eye", "nose", "mouth_left", "mouth_right")
 BOX_COLOR_SPOOF = (60, 60, 240)
 BOX_COLOR_UNVERIFIED = (50, 180, 255)
