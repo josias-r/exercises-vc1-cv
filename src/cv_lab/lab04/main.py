@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -20,10 +20,9 @@ SCRIPT_DIR = Path(__file__).parent
 REFERENCES_DIR = SCRIPT_DIR / "references"
 ME_DIR = REFERENCES_DIR / "me"
 OTHER_DIR = REFERENCES_DIR / "other"
-OUTPUT_IMAGE = SCRIPT_DIR / "results.png"
 
-DETECTOR_BACKEND = "retinaface"  # "yunet" or "retinaface"
-RECOGNITION_MODEL = "ArcFace"
+DETECTOR_BACKENDS = ("yunet", "retinaface")
+RECOGNITION_MODELS = ("VGG-Face", "ArcFace")
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 LANDMARK_KEYS = ("left_eye", "right_eye", "nose", "mouth_left", "mouth_right")
 
@@ -69,13 +68,22 @@ class ImageLoadError(FileNotFoundError):
         super().__init__(msg)
 
 
+@dataclass(frozen=True)
+class RunConfig:
+    """Detector and recognition model combination for one overview image."""
+
+    detector: str
+    model: str
+
+
 @dataclass
 class FaceDetection:
-    """Detected bounding box, landmarks, and optional anti-spoofing result."""
+    """Detected bounding box, landmarks, crop, and optional anti-spoofing."""
 
     box: tuple[int, int, int, int]
     confidence: float
     landmarks: list[tuple[int, int]]
+    crop: MatLike
     spoof: tuple[bool, float] | None = None
 
 
@@ -151,6 +159,7 @@ def _parse_detection(raw_face: dict[str, object]) -> FaceDetection:
         box=box,
         confidence=float(cast("float", raw_face.get("confidence", 0.0))),
         landmarks=landmarks,
+        crop=cast("MatLike", raw_face["face"]),
         spoof=spoof,
     )
 
@@ -186,8 +195,8 @@ def _analyze_attributes(face_crop: MatLike) -> AttributeResult | None:
     )
 
 
-def analyze_image(path: Path, group: str) -> AnalyzedImage:
-    """Load an image and extract its primary face, attributes, and embedding."""
+def analyze_image(path: Path, group: str, detector: str) -> AnalyzedImage:
+    """Load an image and extract its primary face and attributes."""
     img = cv2.imread(str(path))
     if img is None:
         raise ImageLoadError(path)
@@ -196,7 +205,7 @@ def analyze_image(path: Path, group: str) -> AnalyzedImage:
         "list[dict[str, object]]",
         DeepFace.extract_faces(
             img_path=img,
-            detector_backend=DETECTOR_BACKEND,
+            detector_backend=detector,
             enforce_detection=False,
             color_face="bgr",
             normalize_face=False,
@@ -227,23 +236,7 @@ def analyze_image(path: Path, group: str) -> AnalyzedImage:
         ),
     )
     detection = _parse_detection(best_raw)
-    face_crop = cast("MatLike", best_raw["face"])
-    analysis = _analyze_attributes(face_crop)
-
-    reps = cast(
-        "list[dict[str, object]]",
-        DeepFace.represent(
-            img_path=face_crop,
-            model_name=RECOGNITION_MODEL,
-            detector_backend="skip",
-            enforce_detection=False,
-            align=False,
-        ),
-    )
-    embedding: list[float] | None = None
-    if reps:
-        raw_emb = cast("list[float]", reps[0]["embedding"])
-        embedding = [float(val) for val in raw_emb]
+    analysis = _analyze_attributes(detection.crop)
 
     return AnalyzedImage(
         name=path.name,
@@ -251,13 +244,43 @@ def analyze_image(path: Path, group: str) -> AnalyzedImage:
         image=img,
         detection=detection,
         analysis=analysis,
-        embedding=embedding,
+        embedding=None,
     )
+
+
+def attach_embeddings(
+    items: list[AnalyzedImage],
+    model: str,
+) -> list[AnalyzedImage]:
+    """Compute recognition embeddings on already-extracted face crops."""
+    embedded: list[AnalyzedImage] = []
+    for item in items:
+        if item.detection is None:
+            embedded.append(replace(item, embedding=None))
+            continue
+
+        reps = cast(
+            "list[dict[str, object]]",
+            DeepFace.represent(
+                img_path=item.detection.crop,
+                model_name=model,
+                detector_backend="skip",
+                enforce_detection=False,
+                align=False,
+            ),
+        )
+        embedding: list[float] | None = None
+        if reps:
+            raw_emb = cast("list[float]", reps[0]["embedding"])
+            embedding = [float(val) for val in raw_emb]
+        embedded.append(replace(item, embedding=embedding))
+    return embedded
 
 
 def rank_candidates(
     ref: AnalyzedImage,
     pool: list[AnalyzedImage],
+    model: str,
 ) -> list[RankedCandidate]:
     """Verify and rank all other images in the pool against a reference image."""
     ranked: list[RankedCandidate] = []
@@ -280,7 +303,7 @@ def rank_candidates(
         ver = DeepFace.verify(  # pyright: ignore[reportUnknownMemberType]
             img1_path=ref.embedding,
             img2_path=cand.embedding,
-            model_name=RECOGNITION_MODEL,
+            model_name=model,
             silent=True,
         )
         ranked.append(
@@ -334,6 +357,7 @@ def _draw_text(
 
 def _build_attr_rows(
     item: AnalyzedImage,
+    config: RunConfig,
     top_k: int = 3,
 ) -> list[tuple[str, tuple[int, int, int]]]:
     rows: list[tuple[str, tuple[int, int, int]]] = []
@@ -341,7 +365,7 @@ def _build_attr_rows(
         rows.append(("Face: NO FACE DETECTED", COLOR_NO_MATCH))
     else:
         det = item.detection
-        rows.append((f"Det ({DETECTOR_BACKEND}): {det.confidence:.2f}", COLOR_TEXT))
+        rows.append((f"Det ({config.detector}): {det.confidence:.2f}", COLOR_TEXT))
         if det.spoof is not None:
             spoof_ok = det.spoof[0]
             spoof_label = "REAL" if spoof_ok else "SPOOF"
@@ -369,7 +393,7 @@ def _build_attr_rows(
 
     if item.embedding is not None:
         rows.append(
-            (f"Embed: {RECOGNITION_MODEL} ({len(item.embedding)}d)", COLOR_MUTED),
+            (f"Embed: {config.model} ({len(item.embedding)}d)", COLOR_MUTED),
         )
     return rows
 
@@ -378,6 +402,7 @@ def _draw_attr_card(
     canvas: MatLike,
     ref: AnalyzedImage,
     rect: tuple[int, int, int, int],
+    config: RunConfig,
 ) -> None:
     rx, ry, rw, rh = rect
     cv2.rectangle(canvas, (rx, ry), (rx + rw, ry + rh), CARD_BG, -1)
@@ -388,7 +413,7 @@ def _draw_attr_card(
     _draw_text(canvas, f"DEEPFACE: me/{stem}", (rx + 10, ry + 24), 0.48, COLOR_REF)
 
     ty = ry + 48
-    for line, color in _build_attr_rows(ref, top_k=3):
+    for line, color in _build_attr_rows(ref, config, top_k=3):
         _draw_text(canvas, line, (rx + 10, ty), 0.40, color)
         ty += 21
 
@@ -397,6 +422,7 @@ def _draw_other_card(
     canvas: MatLike,
     item: AnalyzedImage,
     rect: tuple[int, int, int, int],
+    config: RunConfig,
 ) -> None:
     rx, ry, rw, rh = rect
     accent = COLOR_OTHER if item.detection is not None else COLOR_NO_FACE
@@ -413,7 +439,7 @@ def _draw_other_card(
 
     tx = rx + thumb_w + 18
     ty = ry + 48
-    for line, color in _build_attr_rows(item, top_k=2):
+    for line, color in _build_attr_rows(item, config, top_k=2):
         _draw_text(canvas, line, (tx, ty), 0.37, color)
         ty += 19
 
@@ -500,10 +526,10 @@ def _candidate_tile_meta(
     return header, footer, border
 
 
-def _draw_header(canvas: MatLike, canvas_w: int) -> None:
+def _draw_header(canvas: MatLike, canvas_w: int, config: RunConfig) -> None:
     title = (
-        f"DeepFace Reference Ranking  |  Detector: {DETECTOR_BACKEND}"
-        f"  |  Model: {RECOGNITION_MODEL} (cosine)"
+        f"DeepFace Reference Ranking  |  Detector: {config.detector}"
+        f"  |  Model: {config.model} (cosine)"
     )
     _draw_text(canvas, title, (MARGIN, 34), 0.62, COLOR_TEXT)
 
@@ -525,8 +551,9 @@ def _draw_other_section(
     canvas: MatLike,
     other_items: list[AnalyzedImage],
     start_y: int,
-    canvas_w: int,
+    config: RunConfig,
 ) -> None:
+    canvas_w = int(canvas.shape[1])
     cv2.line(
         canvas,
         (MARGIN, start_y + 6),
@@ -536,7 +563,7 @@ def _draw_other_section(
     )
     _draw_text(
         canvas,
-        "OTHER IMAGES  |  DeepFace Attribute Summary",
+        f"OTHER IMAGES  |  DeepFace Attribute Summary ({config.detector})",
         (MARGIN, start_y + 28),
         0.54,
         COLOR_OTHER,
@@ -552,12 +579,13 @@ def _draw_other_section(
         col = idx % OTHER_COLS
         cx = MARGIN + col * (card_w + OTHER_GAP)
         cy = grid_y + row * (OTHER_ROW_H + ROW_GAP)
-        _draw_other_card(canvas, item, (cx, cy, card_w, OTHER_ROW_H))
+        _draw_other_card(canvas, item, (cx, cy, card_w, OTHER_ROW_H), config)
 
 
 def render_results_canvas(
     rows: list[tuple[AnalyzedImage, list[RankedCandidate]]],
     other_items: list[AnalyzedImage],
+    config: RunConfig,
 ) -> MatLike:
     """Render reference rankings and non-reference attribute cards into one image."""
     max_cands = max((len(cands) for _ref, cands in rows), default=0)
@@ -578,11 +606,11 @@ def render_results_canvas(
     extra_gap = ROW_GAP if other_h else 0
     canvas_h = me_h + extra_gap + other_h + MARGIN
     canvas = np.full((canvas_h, canvas_w, 3), CANVAS_BG, dtype=np.uint8)
-    _draw_header(canvas, canvas_w)
+    _draw_header(canvas, canvas_w, config)
 
     for row_idx, (ref, cands) in enumerate(rows):
         ry = HEADER_H + row_idx * (ROW_H + ROW_GAP)
-        _draw_attr_card(canvas, ref, (MARGIN, ry, ATTR_W, ROW_H))
+        _draw_attr_card(canvas, ref, (MARGIN, ry, ATTR_W, ROW_H), config)
 
         ref_x = MARGIN + ATTR_W + TILE_GAP
         ref_stem = Path(ref.name).stem[:14]
@@ -619,13 +647,13 @@ def render_results_canvas(
             cx += TILE_W + TILE_GAP
 
     if other_items:
-        _draw_other_section(canvas, other_items, me_h + ROW_GAP, canvas_w)
+        _draw_other_section(canvas, other_items, me_h + ROW_GAP, config)
 
     return canvas
 
 
 def main() -> None:
-    """Analyze reference images, rank matches, and save one static overview."""
+    """Run all detector x recognition model combinations and save each result."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     me_paths = list_images(ME_DIR)
@@ -634,25 +662,29 @@ def main() -> None:
         logger.warning("No images found in %s", ME_DIR)
         return
 
-    me_analyzed = [analyze_image(path, "me") for path in me_paths]
-    other_analyzed = [analyze_image(path, "other") for path in other_paths]
-    pool = me_analyzed + other_analyzed
+    for detector in DETECTOR_BACKENDS:
+        me_base = [analyze_image(path, "me", detector) for path in me_paths]
+        other_base = [analyze_image(path, "other", detector) for path in other_paths]
 
-    rows: list[tuple[AnalyzedImage, list[RankedCandidate]]] = []
-    for ref in me_analyzed:
-        ranked = rank_candidates(ref, pool)
-        rows.append((ref, ranked))
-        top_names = ", ".join(
-            f"{c.candidate.name}({c.distance:.3f})"
-            if c.distance is not None
-            else f"{c.candidate.name}(no-face)"
-            for c in ranked[:4]
-        )
-        logger.info("REF %-16s -> top: %s", ref.name, top_names)
+        for model in RECOGNITION_MODELS:
+            config = RunConfig(detector=detector, model=model)
+            me_embedded = attach_embeddings(me_base, model)
+            other_embedded = attach_embeddings(other_base, model)
+            pool = me_embedded + other_embedded
 
-    canvas = render_results_canvas(rows, other_analyzed)
-    cv2.imwrite(str(OUTPUT_IMAGE), canvas)
-    logger.info("Saved combined static analysis image to %s", OUTPUT_IMAGE)
+            rows = [(ref, rank_candidates(ref, pool, model)) for ref in me_embedded]
+            out_path = SCRIPT_DIR / f"results_{detector}_{model.lower()}.png"
+            canvas = render_results_canvas(rows, other_embedded, config)
+            cv2.imwrite(str(out_path), canvas)
+
+            matches = sum(1 for _r, cands in rows for c in cands if c.verified is True)
+            logger.info(
+                "[%s + %s] total matches=%d -> saved %s",
+                detector,
+                model,
+                matches,
+                out_path.name,
+            )
 
 
 if __name__ == "__main__":
