@@ -48,9 +48,9 @@ TILE_W = 160
 TILE_GAP = 8
 DIVIDER_W = 18
 OTHER_SECTION_H = 38
-OTHER_ROW_H = 225
-OTHER_COLS = 6
-OTHER_GAP = 10
+OTHER_ROW_H = 355
+OTHER_COLS = 10
+OTHER_GAP = 8
 MARGIN = 16
 
 RACE_ALIASES = {
@@ -424,24 +424,22 @@ def _draw_other_card(
     rect: tuple[int, int, int, int],
     config: RunConfig,
 ) -> None:
-    rx, ry, rw, rh = rect
+    rx, ry, rw, _rh = rect
     accent = COLOR_OTHER if item.detection is not None else COLOR_NO_FACE
-    cv2.rectangle(canvas, (rx, ry), (rx + rw, ry + rh), CARD_BG, -1)
-    cv2.rectangle(canvas, (rx, ry), (rx + rw, ry + rh), accent, 1)
+    cv2.rectangle(canvas, (rx, ry), (rx + rw, ry + _rh), CARD_BG, -1)
+    cv2.rectangle(canvas, (rx, ry), (rx + rw, ry + _rh), accent, 1)
     cv2.rectangle(canvas, (rx, ry), (rx + rw, ry + 24), accent, -1)
 
     stem = Path(item.name).stem
     _draw_text(canvas, f"other/{stem}", (rx + 8, ry + 17), 0.44, (16, 18, 22))
 
-    thumb_w = 132
-    thumb_rect = (rx + 8, ry + 32, thumb_w, rh - 40)
+    thumb_rect = (rx + 6, ry + 30, rw - 12, 146)
     _draw_fitted_thumb(canvas, item, thumb_rect, accent)
 
-    tx = rx + thumb_w + 18
-    ty = ry + 48
-    for line, color in _build_attr_rows(item, config, top_k=2):
-        _draw_text(canvas, line, (tx, ty), 0.37, color)
-        ty += 19
+    ty = ry + 194
+    for line, color in _build_attr_rows(item, config, top_k=3):
+        _draw_text(canvas, line, (rx + 8, ty), 0.39, color)
+        ty += 18
 
 
 def _draw_fitted_thumb(
