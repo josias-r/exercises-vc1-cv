@@ -285,12 +285,12 @@
       bar-baseline: rgb("#B8ADA5"),
     ),
     radii: (
-      card: 10pt,
-      inner: 6pt,
-      badge: 5pt,
-      bar: 4pt,
-      pill: 4pt,
-      code: 6pt,
+      card: 0pt,
+      inner: 0pt,
+      badge: 2pt,
+      bar: 0pt,
+      pill: 0pt,
+      code: 3pt,
     ),
     fonts: (
       heading: ("Avenir Next", "Inter"),
