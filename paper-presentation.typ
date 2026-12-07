@@ -375,20 +375,65 @@
         v(2pt)
         align(center, text(size: 15pt)[$T(u, v) = (1 - u - v) V_0 + u V_1 + v V_2$])
         align(center, text(size: 12pt, fill: c.ink-soft)[
-          Inside triangle iff #h(6pt) $u >= 0, #h(8pt) v >= 0, #h(8pt) u + v <= 1$
+          Inside triangle #h(4pt) $<==>$ #h(4pt) $u >= 0, #h(8pt) v >= 0, #h(8pt) u + v <= 1$
         ])
       }),
       card(fill: c.secondary-soft, stroke: s.accent + c.secondary, inset: 10pt, {
         text(size: 11.5pt, weight: "bold", fill: c.secondary)[3. Equate $R(t) = T(u, v)$ & Rearrange]
-        v(2pt)
-        align(center, text(size: 14.5pt)[
-          $mat(delim: "[", gap: #0.65em, -D, V_1 - V_0, V_2 - V_0) vec(delim: "[", t, u, v) = O - V_0$
-        ])
         v(4pt)
-        align(center, text(size: 11.5pt, fill: c.ink)[
-          Let $E_1 = V_1 - V_0$, #h(4pt) $E_2 = V_2 - V_0$, #h(4pt) $T = O - V_0$ \
-          $==>$ #h(4pt) $M [t, u, v]^T = T$ #h(6pt) with #h(4pt) $M = [-D, E_1, E_2]$
-        ])
+        align(center, text(size: 13.5pt, context {
+          let mat-m = $mat(
+            delim: "[",
+            column-gap: #0.8em,
+            row-gap: #0.15em,
+            bar.v, bar.v, bar.v;
+            -D, V_1 - V_0, V_2 - V_0;
+            bar.v, bar.v, bar.v
+          )$
+          let inner-m = $mat(
+            delim: #none,
+            column-gap: #0.8em,
+            row-gap: #0.15em,
+            bar.v, bar.v, bar.v;
+            -D, V_1 - V_0, V_2 - V_0;
+            bar.v, bar.v, bar.v
+          )$
+          let w-mat = measure(mat-m).width
+          let w-inner = measure(inner-m).width
+          let pad = (w-mat - w-inner) / 2
+          let w1 = measure($mat(delim: #none, -D)$).width
+          let w2 = measure($mat(delim: #none, V_1 - V_0)$).width
+          let w3 = measure($mat(delim: #none, V_2 - V_0)$).width
+          let gap = (w-inner - w1 - w2 - w3) / 2
+          let w-t = measure($O - V_0$).width
+
+          grid(
+            columns: (auto, auto, auto, auto),
+            column-gutter: 5pt,
+            row-gutter: (2pt, 4pt),
+            align: (_, row) => if row == 0 { center + horizon } else { center + top },
+            mat-m, $vec(delim: "[", t, u, v)$, $=$, $O - V_0$,
+            grid(
+              columns: (pad, w1, gap, w2, gap, w3, pad),
+              align: center,
+              [],
+              [],
+              [],
+              $underbrace(#box(height: 0pt, width: w2 - 2pt), #text(size: 11.5pt, fill: c.accent)[$E_1$])$,
+              [],
+              $underbrace(#box(height: 0pt, width: w3 - 2pt), #text(size: 11.5pt, fill: c.accent)[$E_2$])$,
+              [],
+            ),
+            [],
+            [],
+            $underbrace(#box(height: 0pt, width: w-t), #text(size: 11.5pt, fill: c.secondary)[$T$])$,
+
+            $underbrace(#box(height: 0pt, width: w-mat), #text(size: 11.5pt, fill: c.ink, weight: "bold")[$M$])$,
+            [],
+            [],
+            [],
+          )
+        }))
       }),
     ),
 
