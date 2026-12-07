@@ -500,7 +500,7 @@
       // --- PANEL 1: Original Space ---
       let o1 = (24, 166)
       vlabel((14, 0), badge(c.secondary-soft, c.secondary, "1. Original World Space"))
-      vaxes(o1, x-len: 130, y-len: 115, z-dx: 62, z-dy: -54)
+      vaxes(o1, x-len: 130, y-len: 115, z-dx: 96, z-dy: -80)
 
       let p1v0 = (56, 144)
       let p1v1 = (130, 122)
@@ -527,7 +527,7 @@
       // --- PANEL 2: Translated to Origin ---
       let o2 = (242, 166)
       vlabel((230, 0), badge(c.accent-soft, c.accent, "2. Translate by −V₀"))
-      vaxes(o2, x-len: 130, y-len: 115, z-dx: 62, z-dy: -54)
+      vaxes(o2, x-len: 130, y-len: 115, z-dx: 96, z-dy: -80)
 
       let p2v0 = o2
       let p2v1 = (316, 144)
@@ -553,34 +553,34 @@
       // --- PANEL 3: Unit Triangle Space ---
       let o3 = (464, 166)
       vlabel((452, 0), badge(c.warm-soft, c.warm, "3. Unit Triangle Space"))
-      vaxes(o3, x-len: 140, y-len: 115, z-dx: 62, z-dy: -54)
+      vaxes(o3, x-len: 140, y-len: 115, z-dx: 96, z-dy: -80)
 
       // Unit triangle in (u, v) plane
       let p3v0 = o3
       let p3v1 = (568, 166)
-      let p3v2 = (512, 120)
-      let p3orig = (492, 42)
-      let p3hit = (492, 152)
+      let p3v2 = (518, 121)
+      let p3orig = (496, 42)
+      let p3hit = (496, 152)
 
-      vline(p3hit, (492, 190), stroke: (paint: c.warm, thickness: 1.5pt, dash: "dashed"))
+      vline(p3hit, (496, 190), stroke: (paint: c.warm, thickness: 1.5pt, dash: "dashed"))
       vpoly((p3v0, p3v1, p3v2), fill: c.tri-warm, stroke: 1.8pt + c.warm)
-      varrow(p3orig, (492, 98), color: c.warm, width: 2.2pt, head: 7.5)
-      vline((492, 94), p3hit, stroke: 2.2pt + c.warm)
+      varrow(p3orig, (496, 98), color: c.warm, width: 2.2pt, head: 7.5)
+      vline((496, 94), p3hit, stroke: 2.2pt + c.warm)
       vdot(p3orig, r: 3.8, fill: c.warm)
       vdot(p3hit, r: 4.0, fill: c.alert, stroke: 1pt + c.surface)
 
       vlabel(p3orig, dx: 6, dy: -8, text(size: 9.5pt, weight: "bold", fill: c.ink)[$M^(-1)(O - V_0) = (t, u, v)$])
       vlabel((452, 44), text(size: 11pt, weight: "bold", fill: c.ink-muted)[$t$])
       vlabel((598, 170), text(size: 11pt, weight: "bold", fill: c.ink-muted)[$u$])
-      vlabel((528, 102), text(size: 11pt, weight: "bold", fill: c.ink-muted)[$v$])
+      vlabel((562, 78), text(size: 11pt, weight: "bold", fill: c.ink-muted)[$v$])
       vlabel(p3v1, dx: -3, dy: 5, text(size: 9pt, weight: "bold", fill: c.warm)[$1$])
       vlabel(p3v2, dx: -10, dy: -12, text(size: 9pt, weight: "bold", fill: c.warm)[$1$])
       vlabel(p3hit, dx: 6, dy: -9, text(size: 10pt, weight: "bold", fill: c.alert)[$(0, u, v)$])
     }))
   })
 
-  v(6pt)
-  align(center, text(size: 12.5pt, fill: c.ink-soft)[
+  v(10pt)
+  align(center, text(size: 11pt, fill: c.ink-soft)[
     *Key Insight:* Unlike Arenberg (1988), $M = [-D, E_1, E_2]$ uses the *ray direction $D$* instead of the triangle normal — avoiding normal storage entirely.
   ])
 })
