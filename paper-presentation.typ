@@ -191,10 +191,6 @@
     box(width: 280pt, height: 310pt, {
       // Soft backdrop glow
       place(top + left, dx: 20pt, dy: 20pt, circle(radius: 120pt, fill: c.accent-on-dark.transparentize(90%)))
-      // Coordinate grid hints
-      vline((25, 255), (255, 255), stroke: 0.8pt + c.border-dark)
-      vline((25, 255), (25, 45), stroke: 0.8pt + c.border-dark)
-      vline((25, 255), (125, 175), stroke: 0.8pt + c.border-dark)
 
       // Ray segment behind triangle (dashed)
       vline((148, 168), (212, 248), stroke: (paint: c.warm-on-dark, thickness: 2pt, dash: "dashed"))
@@ -234,6 +230,32 @@
 
   // Slide 1 footer
   place(bottom + right, dx: -42pt, dy: -16pt, text(size: 10pt, fill: c.on-dark-muted)[1 / #total-slides])
+})
+#pagebreak()
+
+// ============================================================================
+// JOKE SLIDE A: "fin."
+// ============================================================================
+#block(width: 100%, height: 100%, fill: black, {
+  place(center + horizon, text(font: ("Charter", "Georgia"), size: 52pt, style: "italic", fill: white)[fin.])
+})
+#pagebreak()
+
+// ============================================================================
+// JOKE SLIDE B: Strikethrough "fin." + Let's do the math!
+// ============================================================================
+#block(width: 100%, height: 100%, fill: black, {
+  place(
+    center + horizon,
+    strike(stroke: 2.5pt + c.accent-on-dark)[
+      #text(font: ("Charter", "Georgia"), size: 52pt, style: "italic", fill: white)[fin.]
+    ],
+  )
+  place(
+    center + horizon,
+    dy: 58pt,
+    text(font: f.body, size: 18pt, fill: c.on-dark-soft)[Just kidding — let's do the math!],
+  )
 })
 #pagebreak()
 
@@ -985,11 +1007,11 @@
 // SLIDE 9: TAKEAWAYS & WRAP-UP (4:50 – 5:00)
 // ============================================================================
 #slide(9, "Conclusion", "Why Möller–Trumbore Remains a Graphics Classic", timing: "4:50 – 5:00", {
-  v(8pt)
+  v(4pt)
   grid(
     columns: (1fr, 1fr, 1fr),
     gutter: 18pt,
-    card(fill: c.surface, stroke: s.accent + c.accent, inset: 16pt, height: 175pt, {
+    card(fill: c.surface, stroke: s.accent + c.accent, inset: 16pt, height: 168pt, {
       badge(c.accent-soft, c.accent, "01  MINIMAL STORAGE")
       v(10pt)
       text(size: 15pt, weight: "bold", fill: c.ink)[No Plane Equations]
@@ -998,7 +1020,7 @@
         Stores only raw triangle vertices — saving *25%–50%* mesh memory with zero preprocessing.
       ]
     }),
-    card(fill: c.surface, stroke: s.accent + c.secondary, inset: 16pt, height: 175pt, {
+    card(fill: c.surface, stroke: s.accent + c.secondary, inset: 16pt, height: 168pt, {
       badge(c.secondary-soft, c.secondary, "02  ELEGANT ALGEBRA")
       v(10pt)
       text(size: 15pt, weight: "bold", fill: c.ink)[Direct $(t, u, v)$]
@@ -1007,7 +1029,7 @@
         Cramer's rule + scalar triple products reuse $P = D times E_2$ and $Q = T times E_1$ cleanly.
       ]
     }),
-    card(fill: c.surface, stroke: s.accent + c.warm, inset: 16pt, height: 175pt, {
+    card(fill: c.surface, stroke: s.accent + c.warm, inset: 16pt, height: 168pt, {
       badge(c.warm-soft, c.warm, "03  LAZY EXECUTION")
       v(10pt)
       text(size: 15pt, weight: "bold", fill: c.ink)[Fast Early Exits]
@@ -1018,18 +1040,20 @@
     }),
   )
 
-  v(24pt)
-  card(fill: c.surface-dark, stroke: s.card + c.border-dark, inset: 16pt, {
-    grid(
-      columns: (1fr, auto),
-      align: (left + horizon, right + horizon),
-      [
-        #text(size: 14pt, weight: "bold", fill: c.on-dark)[Questions?] \
-        #text(size: 11.5pt, fill: c.on-dark-muted)[
-          Reference: T. Möller & B. Trumbore, #emph[Fast, Minimum Storage Ray/Triangle Intersection], J. Graphics Tools 2(1):21–28, 1997.
-        ]
-      ],
-      badge(c.accent, c.on-accent, "Thank You"),
-    )
-  })
+  v(22pt)
+  align(center, grid(
+    columns: (auto, auto),
+    column-gutter: 24pt,
+    align: center + horizon,
+    link("https://buymeacoffee.com/josias_r", image("paper-coffee-button.png", height: 42pt)),
+    link("https://buymeacoffee.com/josias_r", rect(
+      fill: c.on-dark,
+      stroke: s.card + c.border,
+      radius: r.inner,
+      inset: 5pt,
+      image("paper-coffee-qr-code.png", height: 86pt),
+    )),
+  ))
+
+  place(bottom + right, dx: -32pt, dy: 35pt, image("please.png", height: 185pt))
 })
